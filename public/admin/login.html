@@ -4,15 +4,47 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Bismark Admin Login</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; background: #f4f7fb; color: #182033; }
+    main { max-width: 380px; margin: 10vh auto; padding: 2rem; background: #fff; border-radius: 12px; box-shadow: 0 8px 28px #0b244014; }
+    label { display: grid; gap: .4rem; margin: 1rem 0; } input { padding: .7rem; border: 1px solid #c7d0df; border-radius: 6px; }
+    button { width: 100%; padding: .75rem; border: 0; border-radius: 6px; background: #1456a0; color: #fff; font-weight: 600; cursor: pointer; }
+    .notice { padding: .7rem; border-radius: 6px; background: #fff3cd; color: #6b4f00; } .hidden { display: none; }
+  </style>
 </head>
 <body>
   <main>
     <h1>Bismark Price Control</h1>
+    <p id="message" class="notice hidden" role="alert"></p>
     <form method="post" action="/admin/login">
-      <label>Email <input type="email" name="email" required></label>
-      <label>Password <input type="password" name="password" required></label>
+      <input id="csrf" type="hidden" name="_csrf">
+      <label>Email <input type="email" name="email" autocomplete="username" required></label>
+      <label>Password <input type="password" name="password" autocomplete="current-password" required></label>
+      <label id="captcha-field" class="hidden"><span id="captcha-question"></span><input name="captcha" inputmode="numeric" autocomplete="off"></label>
       <button type="submit">Login</button>
     </form>
   </main>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const messages = { '1': 'Email or password is incorrect.', locked: 'Login is temporarily locked. Please try again later.', captcha: 'Please complete the CAPTCHA.' };
+    if (messages[params.get('error')]) {
+      const message = document.getElementById('message');
+      message.textContent = messages[params.get('error')];
+      message.classList.remove('hidden');
+    }
+    fetch('/admin/auth/challenge', { credentials: 'same-origin' })
+      .then(response => response.json())
+      .then(data => {
+        document.getElementById('csrf').value = data.csrfToken;
+        if (data.captcha.required) {
+          document.getElementById('captcha-question').textContent = data.captcha.question;
+          document.getElementById('captcha-field').classList.remove('hidden');
+        }
+      })
+      .catch(() => {
+        document.getElementById('message').textContent = 'Unable to initialize secure login. Refresh and try again.';
+        document.getElementById('message').classList.remove('hidden');
+      });
+  </script>
 </body>
 </html>
