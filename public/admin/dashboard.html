@@ -4,12 +4,62 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Bismark Dashboard</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; background: #f4f7fb; color: #182033; }
+    main { max-width: 760px; margin: 8vh auto; padding: 2rem; background: #fff; border-radius: 12px; box-shadow: 0 8px 28px #0b244014; }
+    button { padding: .6rem .9rem; border: 0; border-radius: 6px; background: #1456a0; color: #fff; font-weight: 600; cursor: pointer; }
+    .danger { background: #aa2737; } ul { padding: 0; list-style: none; } li { padding: 1rem 0; border-bottom: 1px solid #e4e9f1; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+    small { color: #596579; } .hidden { display: none; }
+  </style>
 </head>
 <body>
   <main>
     <h1>Bismark Price Control Dashboard</h1>
-    <p>Admin dashboard is ready for the Node.js migration.</p>
-    <form method="post" action="/admin/logout"><button type="submit">Logout</button></form>
+    <p id="identity">Loading account…</p>
+    <section>
+      <h2>Active sessions</h2>
+      <p><small>Revoke sessions you no longer recognize. Your current session is managed through Logout.</small></p>
+      <ul id="sessions"></ul>
+    </section>
+    <form method="post" action="/admin/logout">
+      <input id="logout-csrf" type="hidden" name="_csrf">
+      <button type="submit" class="danger">Logout</button>
+    </form>
   </main>
+  <script>
+    let csrfToken = '';
+    const formatDate = value => new Date(value).toLocaleString();
+    async function loadSession() {
+      const response = await fetch('/admin/api/session', { credentials: 'same-origin' });
+      if (!response.ok) { location.assign('/admin/login'); return; }
+      const data = await response.json();
+      csrfToken = data.csrfToken;
+      document.getElementById('logout-csrf').value = csrfToken;
+      document.getElementById('identity').textContent = data.user.name + ' (' + data.user.email + ')';
+      const list = document.getElementById('sessions');
+      list.replaceChildren();
+      data.sessions.forEach(item => {
+        const row = document.createElement('li');
+        const text = document.createElement('span');
+        const isCurrent = item.session_id === data.currentSessionId;
+        text.innerHTML = '<strong>' + (isCurrent ? 'Current session' : 'Active session') + '</strong><br><small>Last seen: ' + formatDate(item.last_seen_at) + '<br>Expires: ' + formatDate(item.expires_at) + '</small>';
+        row.append(text);
+        if (!isCurrent) {
+          const revoke = document.createElement('button');
+          revoke.textContent = 'Revoke';
+          revoke.className = 'danger';
+          revoke.addEventListener('click', async () => {
+            const result = await fetch('/admin/api/sessions/' + encodeURIComponent(item.session_id) + '/revoke', {
+              method: 'POST', credentials: 'same-origin', headers: { 'X-CSRF-Token': csrfToken }
+            });
+            if (result.ok) loadSession();
+          });
+          row.append(revoke);
+        }
+        list.append(row);
+      });
+    }
+    loadSession().catch(() => location.assign('/admin/login'));
+  </script>
 </body>
 </html>
