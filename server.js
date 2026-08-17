@@ -252,7 +252,7 @@ app.get('/admin/login', (req, res) => {
 
 app.get('/admin/auth/challenge', (req, res) => {
   req.session.csrfToken ||= newToken();
-  if (req.session.requiresCaptcha && !req.session.captcha) {
+  if (process.env.CAPTCHA_ENABLED !== 'false' && req.session.requiresCaptcha && !req.session.captcha) {
     const left = crypto.randomInt(2, 10);
     const right = crypto.randomInt(1, 10);
     req.session.captcha = { answer: String(left + right), question: `${left} + ${right} = ?` };
@@ -273,7 +273,7 @@ app.post('/admin/login', csrfProtection, async (req, res) => {
     const limited = await checkRateLimit(email, ip);
     if (limited.blocked) return res.redirect('/admin/login?error=locked');
 
-    if (req.session.requiresCaptcha) {
+    if (process.env.CAPTCHA_ENABLED !== 'false' && req.session.requiresCaptcha) {
       if (!tokensMatch(String(req.body.captcha || ''), req.session.captcha?.answer)) {
         await audit(null, 'login_captcha_failed', req, { email });
         return res.redirect('/admin/login?error=captcha');
@@ -290,7 +290,7 @@ app.post('/admin/login', csrfProtection, async (req, res) => {
 
     if (!valid || userLocked) {
       const state = await recordFailure(email, ip, user?.id);
-      req.session.requiresCaptcha = state.captchaRequired;
+      req.session.requiresCaptcha = process.env.CAPTCHA_ENABLED !== 'false' && state.captchaRequired;
       delete req.session.captcha;
       await pool.execute(
         'INSERT INTO login_logs (user_id, ip_address, user_agent, success) VALUES (?, ?, ?, false)',
