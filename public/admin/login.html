@@ -1,18 +1,24 @@
-<!doctype html>
-<html lang="en">
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Bismark Admin Login</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bismark Admin Login</title>
+<link rel="stylesheet" href="/admin/style.css">
 </head>
-<body>
-  <main>
-    <h1>Bismark Price Control</h1>
-    <form method="post" action="/admin/login">
-      <label>Email <input type="email" name="email" required></label>
-      <label>Password <input type="password" name="password" required></label>
-      <button type="submit">Login</button>
-    </form>
-  </main>
+<body class="login-page">
+<div class="login-card">
+  <div class="logo">BISMARK</div>
+  <h1>ورود مدیر سیستم</h1>
+  <p>پنل مدیریت کنترل قیمت</p>
+  <form method="post" action="/admin/login">
+    <label>ایمیل</label>
+    <input type="email" name="email" placeholder="admin@example.com" required>
+    <label>رمز عبور</label>
+    <input type="password" name="password" placeholder="رمز عبور" required>
+    <button type="submit">ورود به داشبورد</button>
+  </form>
+  <small>Bismark Price Control System</small>
+</div>
 </body>
 </html>
