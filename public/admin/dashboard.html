@@ -3,20 +3,63 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Bismark Admin Dashboard</title>
+<title>Bismark Price — Product Discovery</title>
 <link rel="stylesheet" href="/admin/style.css">
+<style>
+  .search-box { display:flex; gap:10px; margin:24px 0; }
+  .search-box input { flex:1; padding:14px; border:1px solid #ddd; border-radius:10px; font-size:16px; }
+  .search-box button { padding:0 22px; border:0; border-radius:10px; cursor:pointer; }
+  .panel { margin-top:18px; padding:20px; border:1px solid #e5e7eb; border-radius:14px; background:#fff; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .chip { padding:7px 10px; border-radius:999px; background:#f1f5f9; }
+  .muted { color:#64748b; }
+  .error { color:#b91c1c; }
+</style>
 </head>
 <body class="login-page">
-<main class="login-card">
-<div class="logo">BISMARK</div>
-<h1>داشبورد مدیریت</h1>
-<p>سیستم کنترل قیمت Bismark</p>
-<div>
-<h3>📊 مدیریت قیمت‌ها</h3>
-<h3>👥 کاربران</h3>
-<h3>⚙ تنظیمات سیستم</h3>
-</div>
-<form method="post" action="/admin/logout"><button type="submit">خروج</button></form>
+<main class="login-card" style="max-width:850px;width:92%">
+  <div class="logo">BISMARK</div>
+  <h1>کشف و تحلیل محصول</h1>
+  <p>نسخه اول موتور تطبیق محصول — هدف: ترب</p>
+
+  <div class="search-box">
+    <input id="query" value="همزن کاسه دار بیسمارک مدل B2702 ظرفیت 7 نفر" placeholder="نام محصول، برند، مدل و مشخصات را وارد کنید">
+    <button id="analyze">تحلیل</button>
+  </div>
+
+  <div id="output"></div>
+
+  <div style="margin-top:28px">
+    <form method="post" action="/admin/logout"><button type="submit">خروج</button></form>
+  </div>
 </main>
+<script>
+const output = document.getElementById('output');
+document.getElementById('analyze').addEventListener('click', async () => {
+  output.innerHTML = '<div class="panel">در حال تحلیل...</div>';
+  try {
+    const response = await fetch('/api/product/analyze', {
+      method: 'POST', headers: {'content-type':'application/json'},
+      body: JSON.stringify({query: document.getElementById('query').value})
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'خطا');
+    const p = data.parsed;
+    output.innerHTML = `
+      <div class="panel">
+        <h3>نتیجه تحلیل</h3>
+        <p><b>برند:</b> ${p.brand || 'تشخیص داده نشد'}</p>
+        <p><b>دسته:</b> ${p.category || 'تشخیص داده نشد'}</p>
+        <p><b>مدل:</b> ${p.model || 'تشخیص داده نشد'}</p>
+        <p><b>ظرفیت:</b> ${p.capacity ? p.capacity.value + ' ' + p.capacity.unit : 'تشخیص داده نشد'}</p>
+        <p><b>متن نرمال‌شده:</b> <span class="muted">${p.normalized}</span></p>
+        <h3>عبارت‌های پیشنهادی برای ترب</h3>
+        <div class="chips">${data.searchQueries.map(q => `<span class="chip">${q}</span>`).join('')}</div>
+      </div>`;
+  } catch (error) {
+    output.innerHTML = `<div class="panel error">${error.message}</div>`;
+  }
+});
+</script>
 </body>
 </html>
