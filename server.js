@@ -5,6 +5,7 @@ const session = require('express-session');
 const path = require('path');
 const bcrypt = require('bcryptjs');
 const mysql = require('mysql2/promise');
+const { parseQuery, scoreProduct, buildQueries } = require('./src/product-matcher');
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
@@ -38,6 +39,11 @@ async function ensureAdminUser() {
      ON DUPLICATE KEY UPDATE name=VALUES(name), password=VALUES(password), role='admin'`,
     [process.env.ADMIN_NAME || 'Bismark Admin', email, hash]
   );
+}
+
+function requireAdmin(req, res, next) {
+  if (!req.session.user) return res.status(401).json({ error: 'unauthorized' });
+  next();
 }
 
 app.get('/', (req, res) => res.redirect(req.session.user ? '/admin/dashboard' : '/admin/login'));
@@ -76,6 +82,27 @@ app.get('/admin/dashboard', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'admin', 'dashboard.html'));
 });
 app.post('/admin/logout', (req, res) => req.session.destroy(() => res.redirect('/admin/login')));
+
+// Product query analysis API. It intentionally does not scrape Torob yet;
+// it exposes the normalized query and generated search candidates first.
+app.post('/api/product/analyze', requireAdmin, (req, res) => {
+  const { query } = req.body || {};
+  if (!query || typeof query !== 'string') return res.status(400).json({ error: 'query is required' });
+  const parsed = parseQuery(query);
+  res.json({ parsed, searchQueries: buildQueries(parsed) });
+});
+
+// Deterministic ranking endpoint for extracted Torob results.
+// Input: { query, products: [{ title, price, url, seller }] }
+app.post('/api/product/match', requireAdmin, (req, res) => {
+  const { query, products } = req.body || {};
+  if (!query || !Array.isArray(products)) return res.status(400).json({ error: 'query and products[] are required' });
+  const parsed = parseQuery(query);
+  const ranked = products
+    .map(product => ({ ...product, match: scoreProduct(parsed, product) }))
+    .sort((a, b) => b.match.score - a.match.score);
+  res.json({ query, parsed, results: ranked });
+});
 
 async function start() {
   await pool.query('SELECT 1');
